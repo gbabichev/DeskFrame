@@ -17,10 +17,18 @@ struct SlideshowSettings: Codable, Equatable {
     var includeSubfolders = true
 }
 
+struct Source: Identifiable, Equatable {
+    let id = UUID()
+    let url: URL
+    let bookmark: Data
+}
+
 @Observable
 final class SlideshowModel {
     // MARK: Observable state
-    private(set) var folderURL: URL?
+    private(set) var sources: [Source] = []
+    private(set) var counts: [UUID: Int] = [:]      // images found per source
+    var showHome = false
     private(set) var currentImage: NSImage?
     private(set) var currentName = ""
     private(set) var slideID = 0
@@ -36,10 +44,10 @@ final class SlideshowModel {
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
-    @ObservationIgnored private var scopedURL: URL?
     @ObservationIgnored private var sleepAssertion: IOPMAssertionID = 0
 
-    private static let bookmarkKey = "folderBookmark"
+    private static let bookmarksKey = "folderBookmarks"
+    private static let legacyBookmarkKey = "folderBookmark"
     private static let settingsKey = "slideshowSettings"
     /// Decode images no larger than this (long edge, in pixels) to keep memory sane.
     private nonisolated static let maxPixelSize = 5120
@@ -51,55 +59,102 @@ final class SlideshowModel {
         } else {
             settings = SlideshowSettings()
         }
-        restoreFolder()
-    }
-
-    // MARK: Folder selection
-
-    func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
-        panel.message = "Choose a folder of images to display"
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        if let data = try? url.bookmarkData(options: .withSecurityScope) {
-            UserDefaults.standard.set(data, forKey: Self.bookmarkKey)
-        }
-        open(folder: url)
-    }
-
-    private func restoreFolder() {
-        guard let data = UserDefaults.standard.data(forKey: Self.bookmarkKey) else { return }
-        var stale = false
-        guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
-                                 relativeTo: nil, bookmarkDataIsStale: &stale) else { return }
-        if stale, let fresh = try? url.bookmarkData(options: .withSecurityScope) {
-            UserDefaults.standard.set(fresh, forKey: Self.bookmarkKey)
-        }
-        open(folder: url)
-    }
-
-    private func open(folder url: URL) {
-        scopedURL?.stopAccessingSecurityScopedResource()
-        scopedURL = url.startAccessingSecurityScopedResource() ? url : nil
-        folderURL = url
+        restoreSources()
+        showHome = sources.isEmpty
         rescan()
     }
 
-    /// Re-reads the folder (also called when "include subfolders" changes).
+    var folderSummary: String {
+        switch sources.count {
+        case 0: return ""
+        case 1: return sources[0].url.lastPathComponent
+        default: return "\(sources.count) folders"
+        }
+    }
+
+    // MARK: Sources
+
+    func addFolders() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = true
+        panel.prompt = "Add"
+        panel.message = "Choose folders of images to display"
+        guard panel.runModal() == .OK else { return }
+        var added = false
+        for url in panel.urls where !sources.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+            guard let data = try? url.bookmarkData(options: .withSecurityScope) else { continue }
+            _ = url.startAccessingSecurityScopedResource()
+            sources.append(Source(url: url, bookmark: data))
+            added = true
+        }
+        if added { saveSources(); rescan() }
+    }
+
+    func remove(_ source: Source) {
+        source.url.stopAccessingSecurityScopedResource()
+        sources.removeAll { $0.id == source.id }
+        saveSources()
+        rescan()
+    }
+
+    func goHome() {
+        showHome = true
+        restartTimer()
+    }
+
+    func startSlideshow() {
+        guard imageCount > 0 else { return }
+        showHome = false
+        if currentImage == nil { showCurrent(step: 1) }
+        restartTimer()
+    }
+
+    private func saveSources() {
+        UserDefaults.standard.set(sources.map(\.bookmark), forKey: Self.bookmarksKey)
+    }
+
+    private func restoreSources() {
+        var stored = UserDefaults.standard.array(forKey: Self.bookmarksKey) as? [Data] ?? []
+        if stored.isEmpty, let legacy = UserDefaults.standard.data(forKey: Self.legacyBookmarkKey) {
+            stored = [legacy]   // migrate the single-folder version
+        }
+        for data in stored {
+            var stale = false
+            guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
+                                     relativeTo: nil, bookmarkDataIsStale: &stale) else { continue }
+            _ = url.startAccessingSecurityScopedResource()
+            let fresh = stale ? ((try? url.bookmarkData(options: .withSecurityScope)) ?? data) : data
+            sources.append(Source(url: url, bookmark: fresh))
+        }
+        saveSources()
+    }
+
+    /// Re-reads every source folder (also called when "include subfolders" changes).
     func rescan() {
-        guard let folder = folderURL else { return }
-        let recursive = settings.includeSubfolders
         scanTask?.cancel()
+        guard !sources.isEmpty else {
+            isScanning = false
+            files = []; playlist = []; counts = [:]; imageCount = 0
+            currentImage = nil; currentName = ""
+            restartTimer()
+            return
+        }
+        let targets = sources.map { ($0.id, $0.url) }
+        let recursive = settings.includeSubfolders
         isScanning = true
         scanTask = Task {
-            let found = await Task.detached { Self.scan(folder, recursive: recursive) }.value
+            let results = await Task.detached {
+                targets.map { ($0.0, Self.scan($0.1, recursive: recursive)) }
+            }.value
             guard !Task.isCancelled else { return }
             isScanning = false
-            files = found
-            imageCount = found.count
+            counts = Dictionary(uniqueKeysWithValues: results.map { ($0.0, $0.1.count) })
+            var seen = Set<URL>()
+            files = results.flatMap(\.1).filter { seen.insert($0).inserted }
+                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+            imageCount = files.count
             buildPlaylist(startingAt: nil)
             showCurrent(step: 1)
             restartTimer()
@@ -205,8 +260,9 @@ final class SlideshowModel {
     private func restartTimer() {
         timerTask?.cancel()
         timerTask = nil
-        let playing = !isPaused && playlist.count > 1
-        setDisplaySleepPrevented(!isPaused && !playlist.isEmpty)
+        let active = !isPaused && !showHome
+        let playing = active && playlist.count > 1
+        setDisplaySleepPrevented(active && !playlist.isEmpty)
         guard playing else { return }
         let delay = max(1, settings.interval)
         timerTask = Task {

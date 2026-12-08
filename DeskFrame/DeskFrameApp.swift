@@ -16,10 +16,13 @@ struct DeskFrameApp: App {
         .defaultSize(width: 900, height: 680)
         .commands {
             CommandGroup(replacing: .newItem) {
-                Button("Open Folder…") { model.chooseFolder() }
+                Button("Add Folder…") { model.addFolders() }
                     .keyboardShortcut("o")
             }
             CommandMenu("Playback") {
+                Button("Home") { model.goHome() }
+                    .keyboardShortcut("h", modifiers: [.command, .shift])
+                Divider()
                 Button(model.isPaused ? "Resume" : "Pause") { model.togglePause() }
                     .keyboardShortcut(.space, modifiers: [])
                 Button("Next Image") { model.next() }

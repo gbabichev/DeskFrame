@@ -11,33 +11,49 @@ struct ContentView: View {
     @State private var overControls = false
     @State private var hideTask: Task<Void, Never>?
 
+    /// Home is shown on request, or whenever there is nothing to play.
+    private var showingHome: Bool {
+        model.showHome || (!model.isScanning && model.imageCount == 0)
+    }
+
     var body: some View {
         ZStack {
-            if let image = model.currentImage {
-                Image(nsImage: image)
-                    .resizable()
-                    .aspectRatio(contentMode: model.settings.fillScreen ? .fill : .fit)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .clipped()
-                    .id(model.slideID)
+            if showingHome {
+                HomeView(model: model)
                     .transition(.opacity)
-            } else if model.imageCount > 0 || (model.folderURL != nil && model.isScanning) {
-                ProgressView().controlSize(.large).environment(\.colorScheme, .dark)   // loading, not "empty"
             } else {
-                emptyState
+                slideshow
+                    .transition(.opacity)
             }
+        }
+        .animation(.easeInOut(duration: 0.3), value: showingHome)
+        .background(Color.black.ignoresSafeArea())
+        .frame(minWidth: 520, minHeight: 360)
+        .onContinuousHover { phase in
+            if case .active = phase { revealControls() }
+        }
+        .onChange(of: model.settings) { old, _ in model.settingsChanged(from: old) }
+        .onChange(of: showingHome) { _, home in if !home { revealControls() } }
+        .onAppear { revealControls() }
+    }
 
-            if model.currentImage != nil {
-                VStack {
-                    InfoPill(model: model)
-                        .padding(.top, 44)
-                    Spacer()
+    private var slideshow: some View {
+        ZStack {
+            if let image = model.currentImage {
+                // Size the image to the window explicitly: in fill mode it is larger than the
+                // window, and must not be allowed to grow the layout the controls sit in.
+                GeometryReader { geo in
+                    Image(nsImage: image)
+                        .resizable()
+                        .aspectRatio(contentMode: model.settings.fillScreen ? .fill : .fit)
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
                 }
-                .opacity(controlsVisible ? 1 : 0)
-            }
+                .id(model.slideID)
+                .transition(.opacity)
 
-            if model.currentImage != nil {
                 VStack {
+                    InfoPill(model: model).padding(.top, 44)
                     Spacer()
                     ControlBar(model: model)
                         .onHover { overControls = $0 }
@@ -45,19 +61,11 @@ struct ContentView: View {
                 }
                 .opacity(controlsVisible ? 1 : 0)
                 .allowsHitTesting(controlsVisible)
+            } else {
+                LoadingView(model: model)
             }
         }
-        .background(Color.black.ignoresSafeArea())
-        .frame(minWidth: 520, minHeight: 360)
-        .onContinuousHover { phase in
-            if case .active = phase { revealControls() }
-        }
-        .onChange(of: model.settings) { old, _ in model.settingsChanged(from: old) }
-        .onAppear { revealControls() }
-    }
-
-    private var emptyState: some View {
-        WelcomeView(model: model)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     /// Shows the control bar and cursor, then hides both after a few idle seconds.
@@ -66,12 +74,14 @@ struct ContentView: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled, !overControls else { return }
+            guard !Task.isCancelled, !overControls, !showingHome else { return }
             withAnimation(.easeOut(duration: 0.4)) { controlsVisible = false }
             NSCursor.setHiddenUntilMouseMoves(true)
         }
     }
 }
+
+// MARK: - Control bar
 
 private struct ControlBar: View {
     @Bindable var model: SlideshowModel
@@ -83,8 +93,8 @@ private struct ControlBar: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Button { model.chooseFolder() } label: { Image(systemName: "folder") }
-                .help("Choose folder")
+            Button { model.goHome() } label: { Image(systemName: "house.fill") }
+                .help("Home — manage folders (⇧⌘H)")
             Divider().frame(height: 18)
             Button { model.previous() } label: { Image(systemName: "backward.fill") }
                 .help("Previous (←)")
@@ -123,70 +133,135 @@ private struct ControlBar: View {
     }
 }
 
-// MARK: - Welcome / empty state
+// MARK: - Home
 
-private struct WelcomeView: View {
+private struct HomeView: View {
     var model: SlideshowModel
 
     var body: some View {
         ZStack {
-            background
+            AmbientBackground()
             ViewThatFits(in: .vertical) {
-                content(showFeatures: true)
-                content(showFeatures: false)
+                content(compact: false)
+                content(compact: true)
             }
-            .frame(maxWidth: 420)
+            .frame(maxWidth: 460)
             .padding(32)
         }
         .preferredColorScheme(.dark)
     }
 
-    private func content(showFeatures: Bool) -> some View {
-            VStack(spacing: showFeatures ? 26 : 18) {
-                icon
-                VStack(spacing: 6) {
-                    Text("DeskFrame").font(.system(size: 34, weight: .bold, design: .rounded))
-                    Text(subtitle).font(.title3).foregroundStyle(.secondary)
+    private func content(compact: Bool) -> some View {
+        VStack(spacing: compact ? 16 : 24) {
+            if !compact { icon }
+            VStack(spacing: 6) {
+                Text("DeskFrame").font(.system(size: compact ? 26 : 34, weight: .bold, design: .rounded))
+                Text(subtitle).font(.title3).foregroundStyle(.secondary)
+            }
+
+            if model.isScanning {
+                ProgressView().controlSize(.large)
+            } else {
+                card
+                actions
+            }
+        }
+    }
+
+    @ViewBuilder private var card: some View {
+        Group {
+            if model.sources.isEmpty {
+                VStack(alignment: .leading, spacing: 14) {
+                    feature("folder.fill", .blue, "Pick any folders", "Subfolders are included automatically.")
+                    feature("shuffle", .purple, "Shuffle or play in order", "Crossfades between images.")
+                    feature("display", .green, "Built for a single screen", "Go full screen and keep the display awake.")
                 }
-
-                if model.isScanning {
-                    ProgressView().controlSize(.large).padding(.top, 8)
-                } else {
-                    if showFeatures {
-                    VStack(alignment: .leading, spacing: 14) {
-                        feature("folder.fill", .blue, "Pick any folder", "Subfolders are included automatically.")
-                        feature("shuffle", .purple, "Shuffle or play in order", "Crossfades between images.")
-                        feature("display", .green, "Built for a single screen", "Go full screen and keep the display awake.")
-                    }
-                    .padding(20)
-                    .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
-                    }
-
-                    VStack(spacing: 8) {
-                        Button { model.chooseFolder() } label: {
-                            Label(model.folderURL == nil ? "Choose Folder…" : "Choose Another Folder…",
-                                  systemImage: "folder.badge.plus")
-                                .font(.headline)
-                                .padding(.horizontal, 10).padding(.vertical, 4)
+                .padding(20)
+            } else {
+                ScrollView {
+                    VStack(spacing: 0) {
+                        ForEach(model.sources) { source in
+                            sourceRow(source)
+                            if source.id != model.sources.last?.id { Divider().opacity(0.4) }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .controlSize(.large)
-                        .keyboardShortcut(.defaultAction)
-                        Text("or press ⌘O").font(.caption).foregroundStyle(.tertiary)
                     }
+                }
+                .frame(maxHeight: 220)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
+    }
+
+    private func sourceRow(_ source: Source) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: "folder.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.blue)
+                .frame(width: 34, height: 34)
+                .background(Color.blue.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(source.url.lastPathComponent).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(source.url.deletingLastPathComponent().path(percentEncoded: false)
+                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
+            Spacer(minLength: 8)
+            Text("\(model.counts[source.id] ?? 0)")
+                .font(.caption.monospacedDigit().weight(.medium))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(.white.opacity(0.1), in: Capsule())
+                .help("Images in this folder")
+            Button { model.remove(source) } label: {
+                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove folder")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    private var actions: some View {
+        VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                Button { model.addFolders() } label: {
+                    Label("Add Folder…", systemImage: "folder.badge.plus")
+                        .padding(.horizontal, 6).padding(.vertical, 3)
+                }
+                .controlSize(.large)
+                .keyboardShortcut(model.imageCount == 0 ? .defaultAction : nil)
+
+                if model.imageCount > 0 {
+                    Button { model.startSlideshow() } label: {
+                        Label(model.currentImage == nil ? "Start Slideshow" : "Resume Slideshow",
+                              systemImage: "play.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 6).padding(.vertical, 3)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
+                    .keyboardShortcut(.defaultAction)
                 }
             }
+            Text(footnote).font(.caption).foregroundStyle(.tertiary)
+        }
+    }
+
+    private var footnote: String {
+        guard model.imageCount > 0 else { return "or press ⌘O" }
+        let folders = model.sources.count == 1 ? "1 folder" : "\(model.sources.count) folders"
+        return "\(model.imageCount) images from \(folders)"
     }
 
     private var subtitle: String {
-        if model.isScanning { return "Scanning “\(model.folderURL?.lastPathComponent ?? "")”…" }
-        if let name = model.folderURL?.lastPathComponent { return "No images found in “\(name)”" }
+        if model.isScanning { return "Scanning folders…" }
+        if !model.sources.isEmpty && model.imageCount == 0 { return "No images found in your folders" }
         return "A quiet slideshow for your desk."
     }
 
     private var icon: some View {
-        let empty = model.folderURL != nil && !model.isScanning
+        let empty = !model.sources.isEmpty && !model.isScanning && model.imageCount == 0
         return Image(systemName: empty ? "photo.badge.exclamationmark" : "photo.stack.fill")
             .font(.system(size: 44, weight: .medium))
             .foregroundStyle(.white)
@@ -211,8 +286,12 @@ private struct WelcomeView: View {
             }
         }
     }
+}
 
-    private var background: some View {
+// MARK: - Shared background & loading
+
+private struct AmbientBackground: View {
+    var body: some View {
         ZStack {
             LinearGradient(colors: [Color(red: 0.05, green: 0.06, blue: 0.14), Color(red: 0.10, green: 0.05, blue: 0.18)],
                            startPoint: .topLeading, endPoint: .bottomTrailing)
@@ -220,6 +299,26 @@ private struct WelcomeView: View {
             Circle().fill(.purple.opacity(0.28)).frame(width: 460).blur(radius: 120).offset(x: 240, y: 200)
         }
         .ignoresSafeArea()
+    }
+}
+
+private struct LoadingView: View {
+    var model: SlideshowModel
+
+    var body: some View {
+        ZStack {
+            AmbientBackground()
+            VStack(spacing: 16) {
+                ProgressView().controlSize(.large)
+                Text(model.isScanning ? "Scanning folders…" : "Loading…")
+                    .font(.title3).foregroundStyle(.secondary)
+                if model.isScanning, model.imageCount > 0 {
+                    Text("\(model.imageCount) images found").font(.caption).foregroundStyle(.tertiary)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .preferredColorScheme(.dark)
     }
 }
 
@@ -232,8 +331,7 @@ private struct InfoPill: View {
         HStack(spacing: 8) {
             Image(systemName: model.isPaused ? "pause.circle.fill" : "play.circle.fill")
                 .foregroundStyle(model.isPaused ? .orange : .green)
-            Text(model.folderURL?.lastPathComponent ?? "")
-                .fontWeight(.semibold)
+            Text(model.folderSummary).fontWeight(.semibold)
             Text("·").foregroundStyle(.secondary)
             Text(model.currentName).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
         }
