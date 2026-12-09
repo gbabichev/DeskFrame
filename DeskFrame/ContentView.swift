@@ -10,6 +10,7 @@ struct ContentView: View {
     @State private var controlsVisible = true
     @State private var overControls = false
     @State private var hideTask: Task<Void, Never>?
+    @State private var showingAbout = false
 
     /// Home is shown on request, or whenever there is nothing to play.
     private var showingHome: Bool {
@@ -27,6 +28,8 @@ struct ContentView: View {
             }
         }
         .animation(.easeInOut(duration: 0.3), value: showingHome)
+        .sheet(isPresented: $showingAbout) { AboutView() }
+        .focusedSceneValue(\.showsAbout, $showingAbout)
         .background(Color.black.ignoresSafeArea())
         .frame(minWidth: 520, minHeight: 360)
         .onContinuousHover { phase in
@@ -262,15 +265,7 @@ private struct HomeView: View {
 
     private var icon: some View {
         let empty = !model.sources.isEmpty && !model.isScanning && model.imageCount == 0
-        return Image(systemName: empty ? "photo.badge.exclamationmark" : "photo.stack.fill")
-            .font(.system(size: 44, weight: .medium))
-            .foregroundStyle(.white)
-            .symbolRenderingMode(.hierarchical)
-            .frame(width: 96, height: 96)
-            .background(
-                LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: .purple.opacity(0.5), radius: 24, y: 8)
+        return AppIconTile(symbol: empty ? "photo.badge.exclamationmark" : "photo.stack.fill")
     }
 
     private func feature(_ symbol: String, _ color: Color, _ title: String, _ detail: String) -> some View {

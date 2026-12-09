@@ -15,6 +15,7 @@ struct DeskFrameApp: App {
         }
         .defaultSize(width: 900, height: 680)
         .commands {
+            AboutCommands()
             CommandGroup(replacing: .newItem) {
                 Button("Add Folder…") { model.addFolders() }
                     .keyboardShortcut("o")
