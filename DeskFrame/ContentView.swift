@@ -264,8 +264,7 @@ private struct HomeView: View {
     }
 
     private var icon: some View {
-        let empty = !model.sources.isEmpty && !model.isScanning && model.imageCount == 0
-        return AppIconTile(symbol: empty ? "photo.badge.exclamationmark" : "photo.stack.fill")
+        AppIconView(size: 112)
     }
 
     private func feature(_ symbol: String, _ color: Color, _ title: String, _ detail: String) -> some View {

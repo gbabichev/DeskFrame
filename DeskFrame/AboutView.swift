@@ -63,7 +63,7 @@ struct AboutView: View {
     /// The icon, the name and the version.
     private var header: some View {
         VStack(spacing: 10) {
-            AppIconTile(symbol: "photo.stack.fill", size: 104)
+            AppIconView(size: 104)
                 .accessibilityHidden(true)
             Text("DeskFrame")
                 .font(.system(.largeTitle, design: .rounded, weight: .heavy))
@@ -183,20 +183,15 @@ struct AboutCommands: Commands {
     AboutView()
 }
 
-/// The app's gradient icon tile, shared by the Home and About screens.
-struct AppIconTile: View {
-    var symbol: String
-    var size: CGFloat = 96
+/// The app's real icon (from DeskFrame.icon), shared by the Home and About screens.
+struct AppIconView: View {
+    var size: CGFloat = 112
 
     var body: some View {
-        Image(systemName: symbol)
-            .font(.system(size: size * 0.46, weight: .medium))
-            .foregroundStyle(.white)
-            .symbolRenderingMode(.hierarchical)
+        Image(nsImage: NSApp.applicationIconImage)
+            .resizable()
+            .scaledToFit()
             .frame(width: size, height: size)
-            .background(
-                LinearGradient(colors: [.blue, .purple], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: size * 0.23, style: .continuous))
-            .shadow(color: .purple.opacity(0.5), radius: size * 0.25, y: size * 0.08)
+            .shadow(color: .black.opacity(0.3), radius: size * 0.1, y: size * 0.04)
     }
 }
