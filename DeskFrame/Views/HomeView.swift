@@ -52,7 +52,7 @@ struct HomeView: View {
                 ScrollView {
                     VStack(spacing: 0) {
                         ForEach(model.sources) { source in
-                            sourceRow(source)
+                            SourceRow(model: model, source: source)
                             if source.id != model.sources.last?.id { Divider().opacity(0.4) }
                         }
                     }
@@ -63,36 +63,6 @@ struct HomeView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
-    }
-
-    private func sourceRow(_ source: Source) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.blue)
-                .frame(width: 34, height: 34)
-                .background(Color.blue.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(source.url.lastPathComponent).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(source.url.deletingLastPathComponent().path(percentEncoded: false)
-                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-            }
-            Spacer(minLength: 8)
-            if let count = model.counts[source.id] {
-                Text("\(count)")
-                    .font(.caption.monospacedDigit().weight(.medium))
-                    .padding(.horizontal, 8).padding(.vertical, 3)
-                    .background(.white.opacity(0.1), in: Capsule())
-                    .help("Images in this folder")
-            }
-            Button { model.remove(source) } label: {
-                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
-            }
-            .buttonStyle(.borderless)
-            .help("Remove folder")
-        }
-        .padding(.horizontal, 14).padding(.vertical, 10)
     }
 
     private var keepAwakeRow: some View {
@@ -171,5 +141,53 @@ struct HomeView: View {
                 Text(detail).font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - Source row
+
+private struct SourceRow: View {
+    var model: SlideshowModel
+    let source: Source
+    @State private var spin = 0
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "folder.fill")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.blue)
+                .frame(width: 34, height: 34)
+                .background(Color.blue.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(source.url.lastPathComponent).font(.subheadline.weight(.semibold)).lineLimit(1)
+                Text(source.url.deletingLastPathComponent().path(percentEncoded: false)
+                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            }
+            Spacer(minLength: 8)
+            if let count = model.counts[source.id] {
+                Text("\(count)")
+                    .font(.caption.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.white.opacity(0.1), in: Capsule())
+                    .help("Images in this folder")
+            }
+            Button {
+                spin += 1
+                model.rescan(source)
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .foregroundStyle(.secondary)
+                    .symbolEffect(.rotate, value: spin)
+            }
+            .buttonStyle(.borderless)
+            .help("Rescan this folder for new images")
+            Button { model.remove(source) } label: {
+                Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
+            }
+            .buttonStyle(.borderless)
+            .help("Remove folder")
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
     }
 }

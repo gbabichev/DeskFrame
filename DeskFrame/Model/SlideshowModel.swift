@@ -60,6 +60,8 @@ final class SlideshowModel {
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
     @ObservationIgnored private var indicatorTask: Task<Void, Never>?
+    @ObservationIgnored private var perSource: [UUID: [URL]] = [:]   // images found in each source
+    @ObservationIgnored private var rescanning: Set<UUID> = []
     @ObservationIgnored private var sleepAssertion: IOPMAssertionID = 0
 
     private static let scanIndicatorDelay = Duration.milliseconds(400)
@@ -175,15 +177,45 @@ final class SlideshowModel {
             isScanning = false
             indicatorTask?.cancel()
             showsScanIndicator = false
-            counts = Dictionary(uniqueKeysWithValues: results.map { ($0.0, $0.1.count) })
-            var seen = Set<URL>()
-            files = results.flatMap(\.1).filter { seen.insert($0).inserted }
-                .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
-            imageCount = files.count
+            perSource = Dictionary(uniqueKeysWithValues: results)
+            mergeSources()
             buildPlaylist(startingAt: nil)
             showCurrent(step: 1)
             restartTimer()
         }
+    }
+
+    /// Re-reads one folder (for photos added since launch), keeping the current image on screen.
+    func rescan(_ source: Source) {
+        guard !isScanning, rescanning.insert(source.id).inserted else { return }
+        let url = source.url
+        let id = source.id
+        let recursive = settings.includeSubfolders
+        Task {
+            let found = await Task.detached { Self.scan(url, recursive: recursive) }.value
+            rescanning.remove(id)
+            guard sources.contains(where: { $0.id == id }), !isScanning else { return }
+            let current = playlist.indices.contains(position) ? playlist[position] : nil
+            perSource[id] = found
+            mergeSources()
+            buildPlaylist(startingAt: current)
+            if let current, playlist.contains(current) {
+                restartTimer()
+            } else {
+                position = 0
+                showCurrent(step: 1)
+                restartTimer()
+            }
+        }
+    }
+
+    /// Combines every source's images into one sorted, de-duplicated list.
+    private func mergeSources() {
+        counts = perSource.mapValues(\.count)
+        var seen = Set<URL>()
+        files = sources.flatMap { perSource[$0.id] ?? [] }.filter { seen.insert($0).inserted }
+            .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
+        imageCount = files.count
     }
 
     private nonisolated static func scan(_ folder: URL, recursive: Bool) -> [URL] {
