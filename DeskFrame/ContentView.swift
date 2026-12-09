@@ -307,9 +307,6 @@ private struct LoadingView: View {
                 ProgressView().controlSize(.large)
                 Text(model.isScanning ? "Scanning folders…" : "Loading…")
                     .font(.title3).foregroundStyle(.secondary)
-                if model.isScanning, model.imageCount > 0 {
-                    Text("\(model.imageCount) images found").font(.caption).foregroundStyle(.tertiary)
-                }
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
