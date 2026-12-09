@@ -33,7 +33,7 @@ struct HomeView: View {
                 ProgressView().controlSize(.large)
             } else {
                 card
-                keepAwakeRow
+                optionsCard
                 actions
             }
         }
@@ -65,26 +65,38 @@ struct HomeView: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
     }
 
-    private var keepAwakeRow: some View {
+    private var optionsCard: some View {
+        VStack(spacing: 0) {
+            toggleRow("play.rectangle.fill", .orange, "Start automatically",
+                      "Begin the slideshow when DeskFrame or a new window opens.",
+                      isOn: $model.settings.autoStart)
+            Divider().opacity(0.4)
+            toggleRow("display", .green, "Keep display awake",
+                      "Stops the screen sleeping while the slideshow plays.",
+                      isOn: $model.settings.keepAwake)
+        }
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
+    }
+
+    private func toggleRow(_ symbol: String, _ color: Color, _ title: LocalizedStringKey,
+                           _ detail: LocalizedStringKey, isOn: Binding<Bool>) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: "display")
+            Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.green)
+                .foregroundStyle(color)
                 .frame(width: 34, height: 34)
-                .background(Color.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .background(color.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 1) {
-                Text("Keep display awake").font(.subheadline.weight(.semibold))
-                Text("Stops the screen sleeping while the slideshow plays.")
-                    .font(.caption).foregroundStyle(.secondary)
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(detail).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            Toggle("Keep display awake", isOn: $model.settings.keepAwake)
+            Toggle(title, isOn: isOn)
                 .labelsHidden()
                 .toggleStyle(.switch)
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
-        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
     }
 
     private var actions: some View {

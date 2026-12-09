@@ -32,7 +32,7 @@ final class SlideshowModel {
 
     init(library: Library) {
         self.library = library
-        showHome = library.sources.isEmpty
+        showHome = library.sources.isEmpty || !library.settings.autoStart
     }
 
     // MARK: Shared library, forwarded
