@@ -15,6 +15,19 @@ struct SlideshowSettings: Codable, Equatable {
     var shuffle = true
     var fillScreen = false             // false = fit (letterbox), true = fill (crop)
     var includeSubfolders = true
+    var keepAwake = true               // hold off display sleep while playing
+
+    init() {}
+
+    // Tolerant decoding, so settings saved by older versions still load.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        interval = try c.decodeIfPresent(Double.self, forKey: .interval) ?? interval
+        shuffle = try c.decodeIfPresent(Bool.self, forKey: .shuffle) ?? shuffle
+        fillScreen = try c.decodeIfPresent(Bool.self, forKey: .fillScreen) ?? fillScreen
+        includeSubfolders = try c.decodeIfPresent(Bool.self, forKey: .includeSubfolders) ?? includeSubfolders
+        keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? keepAwake
+    }
 }
 
 struct Source: Identifiable, Equatable {
@@ -262,7 +275,7 @@ final class SlideshowModel {
         timerTask = nil
         let active = !isPaused && !showHome
         let playing = active && playlist.count > 1
-        setDisplaySleepPrevented(active && !playlist.isEmpty)
+        setDisplaySleepPrevented(active && !playlist.isEmpty && settings.keepAwake)
         guard playing else { return }
         let delay = max(1, settings.interval)
         timerTask = Task {

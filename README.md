@@ -7,14 +7,6 @@ DeskFrame is a SwiftUI app that turns your folders of photos into a calm, full�
 
 </div>
 
-<!--
-## 🖥️ Screenshots
-
-<p align="center">
-    <img src="Documentation/App1.png" width="40%">
-    <img src="Documentation/App2.png" width="40%">
-</p>
--->
 
 ## ✨ Highlights
 
@@ -23,7 +15,7 @@ DeskFrame is a SwiftUI app that turns your folders of photos into a calm, full�
 - Shuffle or play in order 🔀
 - Adjustable time per image, from 3 seconds to 1 hour ⏱️
 - Fit the whole image, or fill the screen and crop 🖼️
-- Keeps your display awake while the slideshow is playing 💡
+- Keeps your display awake while the slideshow is playing (you can turn this off) 💡
 - Controls and cursor fade away when you're not using them 🫥
 - Remembers your folders and settings between launches 🧠
 - Understands common formats (HEIC/JPG/PNG/WEBP and more), and respects photo rotation 📷
@@ -31,7 +23,7 @@ DeskFrame is a SwiftUI app that turns your folders of photos into a calm, full�
 ## 🧠 How it works
 
 - Open DeskFrame and click Add Folder (or press ⌘O). Pick one or more folders of images.
-- Click Start Slideshow.
+- Click Start Slideshow. Leave Keep display awake on to stop your screen sleeping, or switch it off on Home.
 - Go full screen with the green window button or ⌃⌘F.
 - Move the mouse to bring up the controls. Click the house icon (or press ⇧⌘H) to return Home and add or remove folders.
 
@@ -47,7 +39,7 @@ DeskFrame is a SwiftUI app that turns your folders of photos into a calm, full�
 
 ## 🖥️ Install & Minimum Requirements
 
-- macOS 27.2 or later
+- macOS 15.0 or later
 - A few MB of free disk space
 
 ### ⚙️ Installation

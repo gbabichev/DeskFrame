@@ -6,7 +6,7 @@
 import SwiftUI
 
 struct HomeView: View {
-    var model: SlideshowModel
+    @Bindable var model: SlideshowModel
 
     var body: some View {
         ZStack {
@@ -33,6 +33,7 @@ struct HomeView: View {
                 ProgressView().controlSize(.large)
             } else {
                 card
+                keepAwakeRow
                 actions
             }
         }
@@ -90,6 +91,28 @@ struct HomeView: View {
             .help("Remove folder")
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
+    }
+
+    private var keepAwakeRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "display")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(.green)
+                .frame(width: 34, height: 34)
+                .background(Color.green.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Keep display awake").font(.subheadline.weight(.semibold))
+                Text("Stops the screen sleeping while the slideshow plays.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Toggle("Keep display awake", isOn: $model.settings.keepAwake)
+                .labelsHidden()
+                .toggleStyle(.switch)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 10)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.1)))
     }
 
     private var actions: some View {
