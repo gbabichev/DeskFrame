@@ -10,8 +10,13 @@ struct InfoPill: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: model.isPaused ? "pause.circle.fill" : "play.circle.fill")
-                .foregroundStyle(model.isPaused ? .orange : .green)
+            if model.isPaused {
+                Text("Paused")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.orange)
+                    .padding(.horizontal, 7).padding(.vertical, 2)
+                    .background(.orange.opacity(0.18), in: Capsule())
+            }
             Text(model.folderSummary).fontWeight(.semibold)
             Text("·").foregroundStyle(.secondary)
             Text(model.currentName).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
