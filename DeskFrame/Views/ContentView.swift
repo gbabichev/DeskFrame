@@ -36,6 +36,7 @@ struct ContentView: View {
             if case .active = phase { revealControls() }
         }
         .onChange(of: model.settings) { old, _ in model.settingsChanged(from: old) }
+        .onChange(of: model.filesVersion) { model.libraryChanged() }
         .onChange(of: showingHome) { _, home in if !home { revealControls() } }
         .onAppear { revealControls() }
     }
