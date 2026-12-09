@@ -29,7 +29,7 @@ struct HomeView: View {
                 Text(subtitle).font(.title3).foregroundStyle(.secondary)
             }
 
-            if model.isScanning {
+            if model.showsScanIndicator {
                 ProgressView().controlSize(.large)
             } else {
                 card
@@ -79,11 +79,13 @@ struct HomeView: View {
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
             }
             Spacer(minLength: 8)
-            Text("\(model.counts[source.id] ?? 0)")
-                .font(.caption.monospacedDigit().weight(.medium))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(.white.opacity(0.1), in: Capsule())
-                .help("Images in this folder")
+            if let count = model.counts[source.id] {
+                Text("\(count)")
+                    .font(.caption.monospacedDigit().weight(.medium))
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(.white.opacity(0.1), in: Capsule())
+                    .help("Images in this folder")
+            }
             Button { model.remove(source) } label: {
                 Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
             }
@@ -148,8 +150,8 @@ struct HomeView: View {
     }
 
     private var subtitle: String {
-        if model.isScanning { return "Scanning folders…" }
-        if !model.sources.isEmpty && model.imageCount == 0 { return "No images found in your folders" }
+        if model.showsScanIndicator { return "Scanning folders…" }
+        if !model.sources.isEmpty && !model.isScanning && model.imageCount == 0 { return "No images found in your folders" }
         return "A quiet slideshow for your desk."
     }
 

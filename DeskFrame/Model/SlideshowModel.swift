@@ -47,6 +47,8 @@ final class SlideshowModel {
     private(set) var slideID = 0
     private(set) var imageCount = 0
     private(set) var isScanning = false
+    /// True only once a scan has run longer than `scanIndicatorDelay`, so quick scans don't flash a spinner.
+    private(set) var showsScanIndicator = false
     var isPaused = false
     var settings: SlideshowSettings
 
@@ -57,8 +59,10 @@ final class SlideshowModel {
     @ObservationIgnored private var timerTask: Task<Void, Never>?
     @ObservationIgnored private var loadTask: Task<Void, Never>?
     @ObservationIgnored private var scanTask: Task<Void, Never>?
+    @ObservationIgnored private var indicatorTask: Task<Void, Never>?
     @ObservationIgnored private var sleepAssertion: IOPMAssertionID = 0
 
+    private static let scanIndicatorDelay = Duration.milliseconds(400)
     private static let bookmarksKey = "folderBookmarks"
     private static let legacyBookmarkKey = "folderBookmark"
     private static let settingsKey = "slideshowSettings"
@@ -147,6 +151,8 @@ final class SlideshowModel {
     /// Re-reads every source folder (also called when "include subfolders" changes).
     func rescan() {
         scanTask?.cancel()
+        indicatorTask?.cancel()
+        showsScanIndicator = false
         guard !sources.isEmpty else {
             isScanning = false
             files = []; playlist = []; counts = [:]; imageCount = 0
@@ -157,12 +163,18 @@ final class SlideshowModel {
         let targets = sources.map { ($0.id, $0.url) }
         let recursive = settings.includeSubfolders
         isScanning = true
+        indicatorTask = Task {
+            try? await Task.sleep(for: Self.scanIndicatorDelay)
+            if !Task.isCancelled, isScanning { showsScanIndicator = true }
+        }
         scanTask = Task {
             let results = await Task.detached {
                 targets.map { ($0.0, Self.scan($0.1, recursive: recursive)) }
             }.value
             guard !Task.isCancelled else { return }
             isScanning = false
+            indicatorTask?.cancel()
+            showsScanIndicator = false
             counts = Dictionary(uniqueKeysWithValues: results.map { ($0.0, $0.1.count) })
             var seen = Set<URL>()
             files = results.flatMap(\.1).filter { seen.insert($0).inserted }
