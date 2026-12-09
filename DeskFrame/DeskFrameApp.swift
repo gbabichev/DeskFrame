@@ -13,6 +13,8 @@ struct DeskFrameApp: App {
         Window("DeskFrame", id: "main") {
             ContentView(model: model)
         }
+        .windowStyle(.hiddenTitleBar)            // no title bar: content runs edge to edge
+        .windowBackgroundDragBehavior(.enabled)  // drag the window by its background
         .defaultSize(width: 900, height: 680)
         .commands {
             AboutCommands()

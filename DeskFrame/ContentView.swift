@@ -56,7 +56,7 @@ struct ContentView: View {
                 .transition(.opacity)
 
                 VStack {
-                    InfoPill(model: model).padding(.top, 44)
+                    InfoPill(model: model).padding(.top, 36)
                     Spacer()
                     ControlBar(model: model)
                         .onHover { overControls = $0 }
@@ -69,6 +69,7 @@ struct ContentView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .ignoresSafeArea()   // run under the (hidden) title bar area
     }
 
     /// Shows the control bar and cursor, then hides both after a few idle seconds.
