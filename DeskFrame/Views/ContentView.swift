@@ -47,11 +47,16 @@ struct ContentView: View {
                 // Size the image to the window explicitly: in fill mode it is larger than the
                 // window, and must not be allowed to grow the layout the controls sit in.
                 GeometryReader { geo in
-                    Image(nsImage: image)
-                        .resizable()
-                        .aspectRatio(contentMode: model.settings.fillScreen ? .fill : .fit)
-                        .frame(width: geo.size.width, height: geo.size.height)
-                        .clipped()
+                    if model.settings.panEffect {
+                        // Lasts the display time plus the crossfade, so it never stalls before the next image.
+                        PanningImage(image: image, size: geo.size, duration: max(1, model.settings.interval) + 1)
+                    } else {
+                        Image(nsImage: image)
+                            .resizable()
+                            .aspectRatio(contentMode: model.settings.fillScreen ? .fill : .fit)
+                            .frame(width: geo.size.width, height: geo.size.height)
+                            .clipped()
+                    }
                 }
                 .id(model.slideID)
                 .transition(.opacity)

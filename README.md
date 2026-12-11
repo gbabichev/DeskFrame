@@ -15,6 +15,7 @@ DeskFrame is a SwiftUI app that turns your folders of photos into a calm, full�
 - Shuffle or play in order 🔀
 - Adjustable time per image, from 3 seconds to 1 hour ⏱️
 - Fit the whole image, or fill the screen and crop 🖼️
+- Optional slow pan & zoom across each image, like a game loading screen 🎬
 - Keeps your display awake while the slideshow is playing (you can turn this off) 💡
 - Controls and cursor fade away when you're not using them 🫥
 - Remembers your folders and settings between launches 🧠

@@ -67,6 +67,10 @@ struct HomeView: View {
 
     private var optionsCard: some View {
         VStack(spacing: 0) {
+            toggleRow("camera.viewfinder", .pink, "Slow pan",
+                      "Gently zooms and drifts across each image. Fills the screen.",
+                      isOn: $model.settings.panEffect)
+            Divider().opacity(0.4)
             toggleRow("play.rectangle.fill", .orange, "Start automatically",
                       "Begin the slideshow when DeskFrame or a new window opens.",
                       isOn: $model.settings.autoStart)

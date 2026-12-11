@@ -39,6 +39,7 @@ struct ControlBar: View {
                 Image(systemName: "arrow.up.left.and.arrow.down.right")
             }
             .toggleStyle(.button).help("Fill screen (crop) instead of fit")
+            .disabled(model.settings.panEffect)   // slow pan always fills the screen
             Text("\(model.imageCount) images")
                 .font(.caption).foregroundStyle(.white.opacity(0.6))
         }

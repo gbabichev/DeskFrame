@@ -36,6 +36,8 @@ struct AppCommands: Commands {
             Divider()
             Toggle("Shuffle", isOn: $library.settings.shuffle)
             Toggle("Fill Screen", isOn: $library.settings.fillScreen)
+                .disabled(library.settings.panEffect)
+            Toggle("Slow Pan", isOn: $library.settings.panEffect)
             Toggle("Include Subfolders", isOn: $library.settings.includeSubfolders)
         }
     }

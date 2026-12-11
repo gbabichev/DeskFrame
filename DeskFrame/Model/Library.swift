@@ -16,6 +16,7 @@ struct SlideshowSettings: Codable, Equatable {
     var fillScreen = false             // false = fit (letterbox), true = fill (crop)
     var includeSubfolders = true
     var keepAwake = true               // hold off display sleep while playing
+    var panEffect = false              // slow zoom and drift across each image
     var autoStart = true               // new windows begin playing instead of showing Home
 
     init() {}
@@ -28,6 +29,7 @@ struct SlideshowSettings: Codable, Equatable {
         fillScreen = try c.decodeIfPresent(Bool.self, forKey: .fillScreen) ?? fillScreen
         includeSubfolders = try c.decodeIfPresent(Bool.self, forKey: .includeSubfolders) ?? includeSubfolders
         keepAwake = try c.decodeIfPresent(Bool.self, forKey: .keepAwake) ?? keepAwake
+        panEffect = try c.decodeIfPresent(Bool.self, forKey: .panEffect) ?? panEffect
         autoStart = try c.decodeIfPresent(Bool.self, forKey: .autoStart) ?? autoStart
     }
 }
