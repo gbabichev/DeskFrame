@@ -11,6 +11,7 @@ struct ContentView: View {
     @State private var overControls = false
     @State private var hideTask: Task<Void, Never>?
     @State private var showingAbout = false
+    @State private var isDropTargeted = false
 
     /// Home is shown on request, or whenever there is nothing to play.
     private var showingHome: Bool {
@@ -29,6 +30,9 @@ struct ContentView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: showingHome)
         .sheet(isPresented: $showingAbout) { AboutView() }
+        .dropDestination(for: URL.self) { urls, _ in model.add(urls) } isTargeted: { isDropTargeted = $0 }
+        .overlay { if isDropTargeted { DropOverlay() } }
+        .animation(.easeOut(duration: 0.15), value: isDropTargeted)
         .focusedSceneValue(\.showsAbout, $showingAbout)
         .background(Color.black.ignoresSafeArea())
         .frame(minWidth: 520, minHeight: 360)

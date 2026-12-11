@@ -131,12 +131,13 @@ struct HomeView: View {
 
     private var footnote: String {
         guard model.imageCount > 0 else { return "or press ⌘O" }
-        let folders = model.sources.count == 1 ? "1 folder" : "\(model.sources.count) folders"
+        let folders = model.activeSourceCount == 1 ? "1 folder" : "\(model.activeSourceCount) folders"
         return "\(model.imageCount) images from \(folders)"
     }
 
     private var subtitle: String {
         if model.showsScanIndicator { return "Scanning folders…" }
+        if !model.sources.isEmpty && model.activeSourceCount == 0 { return "All folders are turned off" }
         if !model.sources.isEmpty && !model.isScanning && model.imageCount == 0 { return "No images found in your folders" }
         return "A quiet slideshow for your desk."
     }
@@ -169,17 +170,21 @@ private struct SourceRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(systemName: "folder.fill")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.blue)
-                .frame(width: 34, height: 34)
-                .background(Color.blue.opacity(0.18), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-            VStack(alignment: .leading, spacing: 1) {
-                Text(source.url.lastPathComponent).font(.subheadline.weight(.semibold)).lineLimit(1)
-                Text(source.url.deletingLastPathComponent().path(percentEncoded: false)
-                        .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+            HStack(spacing: 12) {
+                Image(systemName: source.enabled ? "folder.fill" : "folder")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(source.enabled ? .blue : .secondary)
+                    .frame(width: 34, height: 34)
+                    .background((source.enabled ? Color.blue : Color.gray).opacity(0.18),
+                                in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(source.url.lastPathComponent).font(.subheadline.weight(.semibold)).lineLimit(1)
+                    Text(source.url.deletingLastPathComponent().path(percentEncoded: false)
+                            .replacingOccurrences(of: NSHomeDirectory(), with: "~"))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                }
             }
+            .opacity(source.enabled ? 1 : 0.45)
             Spacer(minLength: 8)
             if let count = model.counts[source.id] {
                 Text("\(count)")
@@ -198,6 +203,12 @@ private struct SourceRow: View {
             }
             .buttonStyle(.borderless)
             .help("Rescan this folder for new images")
+            Toggle("Include \(source.url.lastPathComponent)",
+                   isOn: Binding(get: { source.enabled }, set: { model.setEnabled(source, $0) }))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+                .help(source.enabled ? "Turn off (keeps the folder in the list)" : "Turn on")
             Button { model.remove(source) } label: {
                 Image(systemName: "minus.circle.fill").foregroundStyle(.secondary)
             }

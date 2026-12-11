@@ -48,6 +48,9 @@ final class SlideshowModel {
     var showsScanIndicator: Bool { library.showsScanIndicator }
     var filesVersion: Int { library.filesVersion }
     var folderSummary: String { library.folderSummary }
+    var activeSourceCount: Int { library.activeSourceCount }
+    func setEnabled(_ source: Source, _ enabled: Bool) { library.setEnabled(source, enabled) }
+    @discardableResult func add(_ urls: [URL]) -> Bool { library.add(urls) }
     func addFolders() { library.addFolders() }
     func remove(_ source: Source) { library.remove(source) }
     func rescan(_ source: Source) { library.rescan(source) }

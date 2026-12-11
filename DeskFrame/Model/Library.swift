@@ -38,6 +38,7 @@ struct Source: Identifiable, Equatable {
     let id = UUID()
     let url: URL
     let bookmark: Data
+    var enabled = true      // turned-off folders stay in the list but are skipped by the slideshow
 }
 
 /// The folders and settings shared by every window, plus the images found in them.
@@ -62,6 +63,7 @@ final class Library {
     @ObservationIgnored private var rescanning: Set<UUID> = []
 
     private static let scanIndicatorDelay = Duration.milliseconds(400)
+    private static let sourcesKey = "folderSources"
     private static let bookmarksKey = "folderBookmarks"
     private static let legacyBookmarkKey = "folderBookmark"
     private static let settingsKey = "slideshowSettings"
@@ -80,11 +82,15 @@ final class Library {
         rescan()
     }
 
+    /// Folders currently feeding the slideshow.
+    var activeSourceCount: Int { sources.filter(\.enabled).count }
+
     var folderSummary: String {
-        switch sources.count {
+        let active = sources.filter(\.enabled)
+        switch active.count {
         case 0: return ""
-        case 1: return sources[0].url.lastPathComponent
-        default: return "\(sources.count) folders"
+        case 1: return active[0].url.lastPathComponent
+        default: return "\(active.count) folders"
         }
     }
 
@@ -112,14 +118,39 @@ final class Library {
         panel.prompt = "Add"
         panel.message = "Choose folders of images to display"
         guard panel.runModal() == .OK else { return }
-        var added = false
-        for url in panel.urls where !sources.contains(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+        add(panel.urls)
+    }
+
+    /// Adds folders (from the open panel or a drop). Files are ignored; a folder that is already
+    /// listed but turned off is turned back on. Returns whether anything changed.
+    @discardableResult
+    func add(_ urls: [URL]) -> Bool {
+        var changed = false
+        var needsScan = false
+        for url in urls {
+            guard (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true else { continue }
+            if let index = sources.firstIndex(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) {
+                if !sources[index].enabled { sources[index].enabled = true; changed = true }
+                continue
+            }
             guard let data = try? url.bookmarkData(options: .withSecurityScope) else { continue }
             _ = url.startAccessingSecurityScopedResource()
             sources.append(Source(url: url, bookmark: data))
-            added = true
+            changed = true
+            needsScan = true
         }
-        if added { saveSources(); rescan() }
+        guard changed else { return false }
+        saveSources()
+        if needsScan { rescan() } else { mergeSources() }
+        return true
+    }
+
+    func setEnabled(_ source: Source, _ enabled: Bool) {
+        guard let index = sources.firstIndex(where: { $0.id == source.id }),
+              sources[index].enabled != enabled else { return }
+        sources[index].enabled = enabled
+        saveSources()
+        mergeSources()   // every folder is scanned, so this is instant
     }
 
     func remove(_ source: Source) {
@@ -129,22 +160,38 @@ final class Library {
         rescan()
     }
 
+    private struct StoredSource: Codable {
+        var bookmark: Data
+        var enabled: Bool
+    }
+
     private func saveSources() {
-        UserDefaults.standard.set(sources.map(\.bookmark), forKey: Self.bookmarksKey)
+        let stored = sources.map { StoredSource(bookmark: $0.bookmark, enabled: $0.enabled) }
+        if let data = try? JSONEncoder().encode(stored) {
+            UserDefaults.standard.set(data, forKey: Self.sourcesKey)
+        }
     }
 
     private func restoreSources() {
-        var stored = UserDefaults.standard.array(forKey: Self.bookmarksKey) as? [Data] ?? []
-        if stored.isEmpty, let legacy = UserDefaults.standard.data(forKey: Self.legacyBookmarkKey) {
-            stored = [legacy]   // migrate the single-folder version
+        var stored: [StoredSource] = []
+        if let data = UserDefaults.standard.data(forKey: Self.sourcesKey),
+           let decoded = try? JSONDecoder().decode([StoredSource].self, from: data) {
+            stored = decoded
+        } else {
+            // Migrate older versions: a list of bookmarks, or a single one.
+            var old = UserDefaults.standard.array(forKey: Self.bookmarksKey) as? [Data] ?? []
+            if old.isEmpty, let legacy = UserDefaults.standard.data(forKey: Self.legacyBookmarkKey) {
+                old = [legacy]
+            }
+            stored = old.map { StoredSource(bookmark: $0, enabled: true) }
         }
-        for data in stored {
+        for entry in stored {
             var stale = false
-            guard let url = try? URL(resolvingBookmarkData: data, options: .withSecurityScope,
+            guard let url = try? URL(resolvingBookmarkData: entry.bookmark, options: .withSecurityScope,
                                      relativeTo: nil, bookmarkDataIsStale: &stale) else { continue }
             _ = url.startAccessingSecurityScopedResource()
-            let fresh = stale ? ((try? url.bookmarkData(options: .withSecurityScope)) ?? data) : data
-            sources.append(Source(url: url, bookmark: fresh))
+            let fresh = stale ? ((try? url.bookmarkData(options: .withSecurityScope)) ?? entry.bookmark) : entry.bookmark
+            sources.append(Source(url: url, bookmark: fresh, enabled: entry.enabled))
         }
         saveSources()
     }
@@ -199,7 +246,7 @@ final class Library {
     private func mergeSources() {
         counts = perSource.mapValues(\.count)
         var seen = Set<URL>()
-        files = sources.flatMap { perSource[$0.id] ?? [] }.filter { seen.insert($0).inserted }
+        files = sources.filter(\.enabled).flatMap { perSource[$0.id] ?? [] }.filter { seen.insert($0).inserted }
             .sorted { $0.path.localizedStandardCompare($1.path) == .orderedAscending }
         filesVersion += 1
     }
