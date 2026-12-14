@@ -43,9 +43,9 @@ struct HomeView: View {
         Group {
             if model.sources.isEmpty {
                 VStack(alignment: .leading, spacing: 14) {
-                    feature("folder.fill", .blue, "Pick any folders", "Subfolders are included automatically.")
-                    feature("shuffle", .purple, "Shuffle or play in order", "Crossfades between images.")
-                    feature("display", .green, "Built for a single screen", "Go full screen and keep the display awake.")
+                    feature("folder.fill", .blue, "Pick any folders", "Add as many as you like. Subfolders are included.")
+                    feature("square.and.arrow.down.fill", .purple, "Drag & drop", "Drop folders anywhere in the window to add them.")
+                    feature("macwindow.on.rectangle", .green, "One window per display", "Press ⌘N to open another window for a second monitor.")
                 }
                 .padding(20)
             } else {
@@ -67,6 +67,10 @@ struct HomeView: View {
 
     private var optionsCard: some View {
         VStack(spacing: 0) {
+            toggleRow("shuffle", .purple, "Shuffle",
+                      "Random order. Turn off to play in order by file name.",
+                      isOn: $model.settings.shuffle)
+            Divider().opacity(0.4)
             toggleRow("camera.viewfinder", .pink, "Slow pan",
                       "Gently zooms and drifts across each image. Fills the screen.",
                       isOn: $model.settings.panEffect)

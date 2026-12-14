@@ -33,13 +33,12 @@ struct ControlBar: View {
             .labelsHidden()
             .frame(width: 110)
             .help("Time per image")
-            Toggle(isOn: $model.settings.shuffle) { Image(systemName: "shuffle") }
-                .toggleStyle(.button).help("Shuffle")
-            Toggle(isOn: $model.settings.fillScreen) {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
+            BarToggle(symbol: "shuffle", isOn: $model.settings.shuffle,
+                      help: "Shuffle")
+            if !model.settings.panEffect {   // slow pan always fills, so fit/fill doesn't apply
+                BarToggle(symbol: "arrow.up.left.and.arrow.down.right", isOn: $model.settings.fillScreen,
+                          help: "Fill screen (crop) instead of fit")
             }
-            .toggleStyle(.button).help("Fill screen (crop) instead of fit")
-            .disabled(model.settings.panEffect)   // slow pan always fills the screen
             Text("\(model.imageCount) images")
                 .font(.caption).foregroundStyle(.white.opacity(0.6))
         }
@@ -53,5 +52,27 @@ struct ControlBar: View {
         .overlay(Capsule().strokeBorder(.white.opacity(0.12)))
         .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
         .environment(\.colorScheme, .dark)   // after the background so the material is dark too
+    }
+}
+
+/// An icon toggle with an obvious on state: filled with the accent color when on, dimmed when off.
+private struct BarToggle: View {
+    let symbol: String
+    @Binding var isOn: Bool
+    let help: String
+
+    var body: some View {
+        Button { isOn.toggle() } label: {
+            Image(systemName: symbol)
+                .frame(width: 30, height: 26)
+                .foregroundStyle(isOn ? Color.white : Color.white.opacity(0.55))
+                .background(isOn ? Color.accentColor : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
