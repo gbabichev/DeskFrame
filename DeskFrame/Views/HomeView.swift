@@ -76,7 +76,7 @@ struct HomeView: View {
                       isOn: $model.settings.panEffect)
             Divider().opacity(0.4)
             toggleRow("play.rectangle.fill", .orange, "Start automatically",
-                      "Begin the slideshow when DeskFrame or a new window opens.",
+                      "Starts the slideshow when a window opens.",
                       isOn: $model.settings.autoStart)
             Divider().opacity(0.4)
             toggleRow("display", .green, "Keep display awake",
@@ -98,6 +98,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)   // wrap rather than truncate
             }
             Spacer(minLength: 8)
             Toggle(title, isOn: isOn)
@@ -160,6 +161,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.subheadline.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)   // wrap rather than truncate
             }
         }
     }

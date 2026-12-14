@@ -33,14 +33,22 @@ struct ControlBar: View {
             .labelsHidden()
             .frame(width: 110)
             .help("Time per image")
-            BarToggle(symbol: "shuffle", isOn: $model.settings.shuffle,
-                      help: "Shuffle")
-            if !model.settings.panEffect {   // slow pan always fills, so fit/fill doesn't apply
-                BarToggle(symbol: "arrow.up.left.and.arrow.down.right", isOn: $model.settings.fillScreen,
-                          help: "Fill screen (crop) instead of fit")
+            HStack(spacing: 4) {
+                BarToggle(symbol: "shuffle", isOn: $model.settings.shuffle,
+                          help: "Shuffle")
+                BarToggle(symbol: "camera.viewfinder", isOn: $model.settings.panEffect,
+                          help: "Slow pan")
+                BarToggle(symbol: "display", isOn: $model.settings.keepAwake,
+                          help: "Keep display awake")
+                if !model.settings.panEffect {   // slow pan always fills, so fit/fill doesn't apply
+                    BarToggle(symbol: "arrow.up.left.and.arrow.down.right", isOn: $model.settings.fillScreen,
+                              help: "Fill screen (crop) instead of fit")
+                }
             }
             Text("\(model.imageCount) images")
                 .font(.caption).foregroundStyle(.white.opacity(0.6))
+                .lineLimit(1)
+                .fixedSize()
         }
         .buttonStyle(.borderless)
         .font(.system(size: 15, weight: .semibold))

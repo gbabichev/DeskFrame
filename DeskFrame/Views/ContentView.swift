@@ -35,7 +35,7 @@ struct ContentView: View {
         .animation(.easeOut(duration: 0.15), value: isDropTargeted)
         .focusedSceneValue(\.showsAbout, $showingAbout)
         .background(Color.black.ignoresSafeArea())
-        .frame(minWidth: 520, minHeight: 360)
+        .frame(minWidth: 600, minHeight: 360)
         .onContinuousHover { phase in
             if case .active = phase { revealControls() }
         }
