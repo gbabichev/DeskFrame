@@ -85,15 +85,6 @@ final class Library {
     /// Folders currently feeding the slideshow.
     var activeSourceCount: Int { sources.filter(\.enabled).count }
 
-    var folderSummary: String {
-        let active = sources.filter(\.enabled)
-        switch active.count {
-        case 0: return ""
-        case 1: return active[0].url.lastPathComponent
-        default: return "\(active.count) folders"
-        }
-    }
-
     // MARK: Settings
 
     /// Saves settings and reacts to library-level changes. Every window calls this when settings

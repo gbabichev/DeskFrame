@@ -19,6 +19,7 @@ final class SlideshowModel {
     var isPaused = false
     private(set) var currentImage: NSImage?
     private(set) var currentName = ""
+    private(set) var currentFolder = ""   // folder holding the current image (may be a subfolder)
     private(set) var slideID = 0
 
     @ObservationIgnored private var playlist: [URL] = []    // library files, optionally shuffled
@@ -47,7 +48,6 @@ final class SlideshowModel {
     var isScanning: Bool { library.isScanning }
     var showsScanIndicator: Bool { library.showsScanIndicator }
     var filesVersion: Int { library.filesVersion }
-    var folderSummary: String { library.folderSummary }
     var activeSourceCount: Int { library.activeSourceCount }
     func setEnabled(_ source: Source, _ enabled: Bool) { library.setEnabled(source, enabled) }
     @discardableResult func add(_ urls: [URL]) -> Bool { library.add(urls) }
@@ -77,6 +77,7 @@ final class SlideshowModel {
             loadTask?.cancel()
             currentImage = nil
             currentName = ""
+            currentFolder = ""
             restartTimer()
             return
         }
@@ -131,6 +132,7 @@ final class SlideshowModel {
         guard !playlist.isEmpty else {
             currentImage = nil
             currentName = ""
+            currentFolder = ""
             return
         }
         let url = playlist[position]
@@ -141,6 +143,7 @@ final class SlideshowModel {
                 withAnimation(.easeInOut(duration: 0.8)) {
                     currentImage = image
                     currentName = url.lastPathComponent
+                    currentFolder = url.deletingLastPathComponent().lastPathComponent
                     slideID += 1
                 }
             } else if attempt < 10 {
