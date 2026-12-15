@@ -8,7 +8,7 @@ import SwiftUI
 struct ContentView: View {
     @Bindable var model: SlideshowModel
     @State private var controlsVisible = true
-    @State private var overControls = false
+    @State private var pointerLocation: CGPoint?
     @State private var hideTask: Task<Void, Never>?
     @State private var showingAbout = false
     @State private var isDropTargeted = false
@@ -37,7 +37,11 @@ struct ContentView: View {
         .background(Color.black.ignoresSafeArea())
         .frame(minWidth: 600, minHeight: 360)
         .onContinuousHover { phase in
-            if case .active = phase { revealControls() }
+            // Only real movement counts: hover events can also fire when the view updates under a
+            // resting pointer, which would keep the controls up indefinitely.
+            guard case .active(let location) = phase, location != pointerLocation else { return }
+            pointerLocation = location
+            revealControls()
         }
         .onChange(of: model.settings) { old, _ in model.settingsChanged(from: old) }
         .onChange(of: model.filesVersion) { model.libraryChanged() }
@@ -69,7 +73,8 @@ struct ContentView: View {
                     InfoPill(model: model).padding(.top, 36)
                     Spacer()
                     ControlBar(model: model)
-                        .onHover { overControls = $0 }
+                        // Clicking without moving the pointer also restarts the countdown.
+                        .simultaneousGesture(TapGesture().onEnded { revealControls() })
                         .padding(.bottom, 24)
                 }
                 .opacity(controlsVisible ? 1 : 0)
@@ -88,7 +93,7 @@ struct ContentView: View {
         hideTask?.cancel()
         hideTask = Task {
             try? await Task.sleep(for: .seconds(2.5))
-            guard !Task.isCancelled, !overControls, !showingHome else { return }
+            guard !Task.isCancelled, !showingHome else { return }
             withAnimation(.easeOut(duration: 0.4)) { controlsVisible = false }
             NSCursor.setHiddenUntilMouseMoves(true)
         }
